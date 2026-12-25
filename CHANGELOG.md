@@ -5,6 +5,13 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Production demo and Storybook builds keep custom-element registration. `package.json` `sideEffects` listed only `dist/main.js`, so Vite dropped the source registration imports and the published controller never mounted.
+- Demo stage keeps haptic feedback on when `vibrate` is omitted, and a short landscape screen scrolls instead of painting Browser support over the Credits links.
+
 ## [1.0.0] - 2026-08-30
 
 ### Added

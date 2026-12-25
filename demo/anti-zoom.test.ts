@@ -35,4 +35,16 @@ describe("demo anti-zoom page contract", () => {
     const main = readFileSync(join(here, "main.ts"), "utf8");
     expect(main).toMatch(/installDoubleTapZoomGuard\(document\)/);
   });
+
+  it("keeps haptics on when the vibrate attribute is omitted", () => {
+    const main = readFileSync(join(here, "main.ts"), "utf8");
+    expect(main).toMatch(/getAttribute\("vibrate"\) !== "false"/);
+    expect(main).toMatch(/controller\.vibrate !== false/);
+  });
+
+  it("lets a short landscape stage scroll instead of overlapping the nav", () => {
+    const css = readFileSync(join(here, "demo.css"), "utf8");
+    expect(css).toMatch(/\.stage-screen__panel\s*\{[^}]*flex:\s*1 0 auto/);
+    expect(css).toMatch(/\.stage-screen\s*\{[^}]*overflow:\s*auto/);
+  });
 });

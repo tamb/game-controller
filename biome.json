@@ -10,6 +10,7 @@
       "**",
       "!!**/dist",
       "!!**/dist-site",
+      "!!**/dist-e2e",
       "!!**/storybook-static",
       "!!**/node_modules",
       "!!**/coverage",

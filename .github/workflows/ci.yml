@@ -21,6 +21,10 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Production demo keeps controller registration
+        env:
+          DEMO_BASE_PATH: /
+        run: npx vite build --config vite.demo.config.ts && node scripts/assert-demo-registers.mjs
 
   e2e:
     runs-on: ubuntu-latest
