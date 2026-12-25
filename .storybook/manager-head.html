@@ -1,0 +1,42 @@
+<style>
+  /*
+   * Storybook sizes a viewport frame with an inline width/height, then the
+   * preview column flex-shrinks that frame to the canvas. A 390×844 Portrait
+   * frame collapses to about 390×378, the iframe becomes landscape, and the
+   * controller layout flips. Keep the declared frame and scroll the canvas.
+   */
+  #storybook-preview-wrapper [data-scale] {
+    flex-shrink: 0 !important;
+  }
+
+  #storybook-preview-wrapper {
+    overflow: auto !important;
+    align-items: start !important;
+    justify-items: start !important;
+  }
+
+  /*
+   * Viewport frames are padded by the manager. On a phone-width window that
+   * padding pushes a 390px story past the right edge.
+   */
+  @media (max-width: 520px) {
+    #storybook-preview-wrapper > div {
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+    }
+  }
+
+  /*
+   * A short landscape manager leaves the addon panel open, which shrinks the
+   * preview to a strip. Collapse that panel so the canvas keeps the height.
+   */
+  @media (max-height: 520px) {
+    #root > div {
+      --bottom-panel-height: 0px !important;
+    }
+
+    #storybook-panel-root {
+      display: none !important;
+    }
+  }
+</style>

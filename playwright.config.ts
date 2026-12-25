@@ -13,11 +13,14 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
+    // Production build: the Vite dev server does not tree-shake, so it missed a
+    // Pages deploy where custom-element registration was dropped.
     // Bind IPv4: Vite 8 defaults to [::1], which Playwright's 127.0.0.1 check cannot reach.
-    command: "npx vite --config vite.demo.config.ts --host 127.0.0.1 --port 4177 --strictPort",
+    command:
+      "npx vite build --config vite.demo.config.ts && npx vite preview --config vite.demo.config.ts --host 127.0.0.1 --port 4177 --strictPort",
     url: "http://127.0.0.1:4177/",
     reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
+    timeout: 60_000,
     env: {
       DEMO_BASE_PATH: "/",
       PLAYWRIGHT: "1",

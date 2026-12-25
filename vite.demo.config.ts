@@ -55,7 +55,8 @@ export default defineConfig({
         }),
       ],
   build: {
-    outDir: resolve(dir, "dist-site/demo"),
-    emptyOutDir: false,
+    // Playwright serves a root-base build; keep it out of the GitHub Pages output.
+    outDir: resolve(dir, e2e ? "dist-e2e" : "dist-site/demo"),
+    emptyOutDir: e2e,
   },
 });

@@ -109,12 +109,40 @@ test("keyboard ArrowUp fires d-pad", async ({ page }) => {
   await page.keyboard.up("ArrowUp");
 });
 
-test("shell stays within the mobile viewport", async ({ page }) => {
+async function expectFillsViewport(page: import("@playwright/test").Page) {
+  const viewport = page.viewportSize();
+  expect(viewport).toBeTruthy();
+  if (!viewport) return;
   const box = await page.locator("game-controller").boundingBox();
   expect(box).toBeTruthy();
   if (!box) return;
-  expect(box.width).toBeLessThanOrEqual(390 + 2);
-  expect(box.height).toBeLessThanOrEqual(844 + 2);
+  expect(box.x).toBeLessThanOrEqual(1);
+  expect(box.y).toBeLessThanOrEqual(1);
+  expect(box.width).toBeGreaterThanOrEqual(viewport.width - 1);
+  expect(box.height).toBeGreaterThanOrEqual(viewport.height - 1);
+  expect(box.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(box.height).toBeLessThanOrEqual(viewport.height + 1);
+
+  const shell = await page.locator("game-controller").evaluate((host) => {
+    const node = host.shadowRoot?.querySelector(".gamecontroller__shell");
+    if (!node) return null;
+    const rect = node.getBoundingClientRect();
+    return { width: rect.width, height: rect.height, right: rect.right, bottom: rect.bottom };
+  });
+  expect(shell).toBeTruthy();
+  if (!shell) return;
+  expect(shell.right).toBeGreaterThanOrEqual(viewport.width - 1);
+  expect(shell.bottom).toBeGreaterThanOrEqual(viewport.height - 1);
+}
+
+test("shell fills the portrait viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectFillsViewport(page);
+});
+
+test("shell fills the landscape viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expectFillsViewport(page);
 });
 
 test.fixme("fullscreen / orientation lock in headless", async () => {

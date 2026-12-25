@@ -5,6 +5,7 @@ node_modules
 /dist
 /storybook-static
 /dist-site
+/dist-e2e
 /demo/dev-dist
 /test-results
 /playwright-report

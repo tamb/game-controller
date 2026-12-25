@@ -62,7 +62,10 @@
     }
   },
   "sideEffects": [
-    "./dist/main.js"
+    "./dist/main.js",
+    "./src/index.ts",
+    "./src/register.ts",
+    "./src/components/story-event-log/register.ts"
   ],
   "files": [
     "dist"

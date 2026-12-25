@@ -1,10 +1,10 @@
-import "../src/index";
 import { getDemoCapabilityStatus } from "../src/capabilities";
 import type {
   GameControllerElement,
   GameControllerLeftControl,
 } from "../src/components/game-controller/game-controller";
 import { installDoubleTapZoomGuard } from "../src/prevent-double-tap-zoom";
+import { registerGameControllerElements } from "../src/register";
 import {
   applyDemoLayout,
   type DemoLayoutState,
@@ -12,6 +12,8 @@ import {
   demoLayoutFromPreset,
   matchDemoPreset,
 } from "./demo-layout";
+
+registerGameControllerElements();
 
 const controller = document.querySelector("#controller") as GameControllerElement | null;
 const presetEl = document.querySelector("#preset") as HTMLSelectElement | null;
@@ -115,7 +117,10 @@ if (controller) {
       ? "joystick"
       : "dpad") as GameControllerLeftControl,
     actions: controller.actions === 4 ? 4 : 2,
-    vibrate: caps.haptics ? controller.vibrate : false,
+    // Omitted `vibrate` means haptics on. r2wc leaves the boolean property unset until the attribute is written.
+    vibrate: caps.haptics
+      ? controller.getAttribute("vibrate") !== "false" && controller.vibrate !== false
+      : false,
   };
   writeUiState(initial, matchDemoPreset(initial) ?? "classic");
   applyDemoLayout(controller, initial);
