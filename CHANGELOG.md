@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- GitHub Release workflow that builds the library and attaches an installable npm tarball (`tamb-gamecontroller-<version>.tgz`).
+
 ### Fixed
 
 - Production demo and Storybook builds keep custom-element registration. `package.json` `sideEffects` listed only `dist/main.js`, so Vite dropped the source registration imports and the published controller never mounted.
