@@ -1,48 +1,57 @@
-# Build the library when a GitHub Release is published and attach the npm
-# tarball. Consumers install that built package from GitHub:
+# Build the library from a version tag and attach the npm tarball to the
+# GitHub Release. Consumers install that built package from GitHub:
 #
 #   npm install https://github.com/tamb/game-controller/releases/download/<tag>/tamb-gamecontroller-<version>.tgz
 #
-# Pull requests pack and smoke-test the tarball without uploading. Re-run from
-# Actions → Release package to attach or replace the tarball on an existing
-# release.
+# Create and push a tag such as v1.0.0-rc.1, or run Actions → Release package
+# and select that tag in the ref dropdown. Pull requests pack and smoke-test
+# the tarball without uploading.
 
 name: Release package
 
 on:
   pull_request:
+  push:
+    tags:
+      - "v*"
   release:
     types: [published]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing release tag (for example v1.0.0-rc.0)
-        required: true
-        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-package-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  group: release-package-${{ github.event.release.tag_name || github.ref }}
   cancel-in-progress: false
 
 jobs:
   pack:
     runs-on: ubuntu-latest
     steps:
+      - name: Require a tag ref
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'push'
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$REF_TYPE" != "tag" ]; then
+            echo "Select a tag in the workflow ref dropdown. This run used ${REF_TYPE} ${REF_NAME}."
+            exit 1
+          fi
+
       - name: Resolve release tag
         id: tag
         if: github.event_name != 'pull_request'
         env:
           EVENT_NAME: ${{ github.event_name }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
-          INPUT_TAG: ${{ inputs.tag }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            TAG="$INPUT_TAG"
-          else
+          if [ "$EVENT_NAME" = "release" ]; then
             TAG="$RELEASE_TAG"
+          else
+            TAG="$REF_NAME"
           fi
           if [ -z "$TAG" ]; then
             echo "Release tag is empty"
@@ -113,10 +122,21 @@ jobs:
             }
           "
 
-      - name: Attach tarball to the GitHub release
+      - name: Create or update the GitHub release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.name }}
           TARBALL: ${{ steps.pack.outputs.tarball }}
-        run: gh release upload "$TAG" "$TARBALL" --clobber
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$TARBALL" --clobber
+            exit 0
+          fi
+
+          extra=()
+          case "$TAG" in
+            *-*) extra+=(--prerelease) ;;
+          esac
+
+          gh release create "$TAG" "$TARBALL" --verify-tag --title "$TAG" --generate-notes "${extra[@]}"
