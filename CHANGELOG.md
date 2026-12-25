@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - GitHub Release workflow that builds the library and attaches an installable npm tarball (`tamb-gamecontroller-<version>.tgz`).
+- Manual **Release package** runs can create a missing tag and GitHub Release, then attach the tarball.
 
 ### Fixed
 

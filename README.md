@@ -15,7 +15,7 @@ npm install @tamb/gamecontroller react react-dom
 From a GitHub Release, install the built tarball attached by the **Release package** workflow (replace the version):
 
 ```bash
-npm install https://github.com/tamb/game-controller/releases/download/v1.0.0-rc.0/tamb-gamecontroller-1.0.0-rc.0.tgz react react-dom
+npm install https://github.com/tamb/game-controller/releases/download/v1.0.0-rc.1/tamb-gamecontroller-1.0.0-rc.1.tgz react react-dom
 ```
 
 That tarball includes the built `dist/` files.
@@ -359,10 +359,8 @@ Output is written to `storybook-static/`.
 ### Releasing
 
 1. Set `version` in `package.json` to the version you are shipping.
-2. Publish a GitHub Release whose tag is `v` plus that version (for example `v1.0.0-rc.0`).
-3. `.github/workflows/release.yml` checks the tag, lints, tests, builds, packs `tamb-gamecontroller-<version>.tgz`, and attaches that tarball to the release.
-
-To attach or replace the tarball on a release that already exists, run **Release package** from the Actions tab and pass the tag.
+2. Run **Release package** from the Actions tab and pass the tag `v` plus that version (for example `v1.0.0-rc.1`). The workflow lints, tests, builds, packs `tamb-gamecontroller-<version>.tgz`, creates the tag and GitHub Release when they are missing, and attaches the tarball.
+3. Publishing a GitHub Release yourself also runs the same workflow, which then attaches the tarball to that release.
 
 Lint and format with [Biome](https://biomejs.dev/) (TypeScript + CSS + JSON):
 

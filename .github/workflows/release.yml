@@ -1,11 +1,12 @@
-# Build the library when a GitHub Release is published and attach the npm
-# tarball. Consumers install that built package from GitHub:
+# Build the library and attach the npm tarball to a GitHub Release.
+# Consumers install that built package from GitHub:
 #
 #   npm install https://github.com/tamb/game-controller/releases/download/<tag>/tamb-gamecontroller-<version>.tgz
 #
-# Pull requests pack and smoke-test the tarball without uploading. Re-run from
-# Actions → Release package to attach or replace the tarball on an existing
-# release.
+# Publish a GitHub Release, or run Actions → Release package and pass a tag
+# such as v1.0.0-rc.1. Manual runs create the tag and release when they are
+# missing, using the branch selected for the workflow. Pull requests pack and
+# smoke-test the tarball without uploading.
 
 name: Release package
 
@@ -16,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing release tag (for example v1.0.0-rc.0)
+        description: Release tag to create or update (for example v1.0.0-rc.1)
         required: true
         type: string
 
@@ -50,11 +51,33 @@ jobs:
           fi
           echo "name=${TAG}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v4
-        if: github.event_name == 'pull_request'
+      - name: Check whether the release tag exists
+        id: existing
+        if: github.event_name != 'pull_request'
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          if git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${TAG}" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag ${TAG} already exists"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Tag ${TAG} does not exist yet"
+          fi
+
+      - name: Require a tag when a GitHub Release is published
+        if: github.event_name == 'release' && steps.existing.outputs.exists != 'true'
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          echo "Published release tag ${TAG} was not found on the remote"
+          exit 1
 
       - uses: actions/checkout@v4
-        if: github.event_name != 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && steps.existing.outputs.exists != 'true')
+
+      - uses: actions/checkout@v4
+        if: github.event_name == 'release' || steps.existing.outputs.exists == 'true'
         with:
           ref: ${{ steps.tag.outputs.name }}
 
@@ -113,10 +136,26 @@ jobs:
             }
           "
 
-      - name: Attach tarball to the GitHub release
+      - name: Create or update the GitHub release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.name }}
           TARBALL: ${{ steps.pack.outputs.tarball }}
-        run: gh release upload "$TAG" "$TARBALL" --clobber
+          TAG_EXISTS: ${{ steps.existing.outputs.exists }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$TARBALL" --clobber
+            exit 0
+          fi
+
+          extra=()
+          case "$TAG" in
+            *-*) extra+=(--prerelease) ;;
+          esac
+
+          if [ "$TAG_EXISTS" = "true" ]; then
+            gh release create "$TAG" "$TARBALL" --verify-tag --title "$TAG" --generate-notes "${extra[@]}"
+          else
+            gh release create "$TAG" "$TARBALL" --target "$GITHUB_SHA" --title "$TAG" --generate-notes "${extra[@]}"
+          fi
