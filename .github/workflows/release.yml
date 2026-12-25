@@ -1,0 +1,122 @@
+# Build the library when a GitHub Release is published and attach the npm
+# tarball. Consumers install that built package from GitHub:
+#
+#   npm install https://github.com/tamb/game-controller/releases/download/<tag>/tamb-gamecontroller-<version>.tgz
+#
+# Pull requests pack and smoke-test the tarball without uploading. Re-run from
+# Actions → Release package to attach or replace the tarball on an existing
+# release.
+
+name: Release package
+
+on:
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for example v1.0.0-rc.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-package-${{ github.event.release.tag_name || inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve release tag
+        id: tag
+        if: github.event_name != 'pull_request'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+          else
+            TAG="$RELEASE_TAG"
+          fi
+          if [ -z "$TAG" ]; then
+            echo "Release tag is empty"
+            exit 1
+          fi
+          echo "name=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request'
+
+      - uses: actions/checkout@v4
+        if: github.event_name != 'pull_request'
+        with:
+          ref: ${{ steps.tag.outputs.name }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+      - name: Check tag matches package.json version
+        if: github.event_name != 'pull_request'
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
+        run: |
+          PKG_VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version")
+          if [ "v${PKG_VERSION}" != "$TAG" ]; then
+            echo "Release tag ${TAG} does not match package.json version v${PKG_VERSION}"
+            exit 1
+          fi
+
+      - run: npm run build
+
+      - name: Pack npm tarball
+        id: pack
+        run: |
+          # --ignore-scripts skips prepack so stdout is only the tarball filename.
+          TARBALL=$(npm pack --ignore-scripts --pack-destination "$GITHUB_WORKSPACE")
+          echo "tarball=${TARBALL}" >> "$GITHUB_OUTPUT"
+          echo "Packed ${TARBALL}"
+          tar -tzf "$TARBALL"
+
+      - name: Smoke-test installing the tarball
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          WORKDIR=$(mktemp -d)
+          cd "$WORKDIR"
+          npm init -y >/dev/null
+          npm install "$GITHUB_WORKSPACE/${TARBALL}" react@19 react-dom@19
+          test -f node_modules/@tamb/gamecontroller/dist/main.js
+          test -f node_modules/@tamb/gamecontroller/dist/react.js
+          test -f node_modules/@tamb/gamecontroller/dist/index.d.ts
+          test -f node_modules/@tamb/gamecontroller/dist/react.d.ts
+          node --input-type=module -e "
+            import { readFileSync } from 'node:fs';
+            const main = readFileSync('node_modules/@tamb/gamecontroller/dist/main.js', 'utf8');
+            const react = readFileSync('node_modules/@tamb/gamecontroller/dist/react.js', 'utf8');
+            if (!main.includes('customElements.define') && !main.includes('registerGameControllerElements')) {
+              throw new Error('main entry is missing custom-element registration');
+            }
+            if (react.includes('customElements.define')) {
+              throw new Error('react entry should not register custom elements');
+            }
+          "
+
+      - name: Attach tarball to the GitHub release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.name }}
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: gh release upload "$TAG" "$TARBALL" --clobber
